@@ -1,0 +1,21 @@
+name: scMOTOM
+
+channels: 
+    - pytorch 
+    - pyg
+    - conda-forge
+    - defaults 
+
+dependencies:
+    - python
+    - matplotlib
+    - pyg
+    - pytorch
+    - seaborn
+    - scikit-learn
+    - scipy
+    - scanpy
+    - pip
+    - pip:
+        - ipykernel
+        - umap-learn
