@@ -1,7 +1,7 @@
 import torch
 
 
-def cell_mrr(target_counts, pred_counts):
+def cell_mrr(target_counts, pred_counts, return_ranks=False):
     """
     Cell-level Mean Reciprocal Rank.
 
@@ -35,4 +35,7 @@ def cell_mrr(target_counts, pred_counts):
         diag = dist.diag()                        # (B,)
         ranks = (dist < diag.unsqueeze(1)).sum(dim=1) + 1  # 1-indexed
 
-        return (1.0 / ranks.float()).mean()
+        if return_ranks:
+            return (1.0 / ranks.float()).mean(), ranks
+        else:
+            return (1.0 / ranks.float()).mean()

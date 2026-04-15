@@ -22,11 +22,22 @@ class PerceiverIO(torch.nn.Module):
         self.dropout = dropout
         self.expr_bins = expr_bins
         self.max_expr = max_expr
+        self.gene_vocab = gene_vocab
+        self.cond_vocab = cond_vocab
+        self.batch_vocab = batch_vocab
 
         self.expr_embed = torch.nn.Embedding(expr_bins + 1, d_model)
         self.gene_embed = torch.nn.Embedding(len(gene_vocab), d_model)
         self.cond_embed = torch.nn.Embedding(len(cond_vocab), d_model)
         self.batch_embed = torch.nn.Embedding(len(batch_vocab), d_model)
+
+        # initialize embeddings
+        torch.nn.init.normal_(self.expr_embed.weight, mean=0.0, std=0.02)
+        torch.nn.init.normal_(self.gene_embed.weight, mean=0.0, std=0.02)
+        torch.nn.init.normal_(self.cond_embed.weight, mean=0.0, std=0.02)
+        torch.nn.init.normal_(self.batch_embed.weight, mean=0.0, std=0.02)
+
+        self.prenorm = nn.LayerNorm(d_model)
 
         # cross-attention layer to attend to the latent sequence
         self.cal = CrossAttentionLatents(d_model=d_model, 
@@ -89,11 +100,18 @@ class PerceiverIO(torch.nn.Module):
         target_ixs = gene_ixs if target_ixs is None else target_ixs # shape: (B, N_out)
         N_out = target_ixs.shape[1]
 
-        z_gene = self.gene_embed(gene_ixs) + self.embed_counts(counts) # shape: (B, N, d_model)
+        # allow for no gene or count input (autoregressive inference)
+        if (gene_ixs is None) & (counts is None):   
+            z_gene = 0 
+        else: 
+            z_gene = self.gene_embed(gene_ixs) + self.embed_counts(counts) # shape: (B, N, d_model)
+
         z_cond = self.cond_embed(cond_ixs) # shape: (B, L, d_model)
         z_batch = self.batch_embed(batch_ixs) # shape: (B, M, d_model)
 
         z = torch.cat([z_gene, z_cond, z_batch], dim=1) # shape: (B, N + L + M, d_model)
+
+        self.prenorm(z)
 
         z, _ = self.cal(z) # shape: (B, n_latents, d_model)
         z = self.enc(z) # shape: (B, n_latents, d_model)
